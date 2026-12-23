@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "resounding-yarn-qtpdm",
+    "production": "resounding-yarn-qtpdm"
+  }
+}
