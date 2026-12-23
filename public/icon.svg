@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#09090b" />
+  <rect x="64" y="64" width="384" height="384" rx="56" fill="none" stroke="#27272a" stroke-width="10" />
+  <!-- Rule of thirds subtle grid -->
+  <line x1="192" y1="72" x2="192" y2="440" stroke="#f5f4f0" stroke-opacity="0.22" stroke-width="5" />
+  <line x1="320" y1="72" x2="320" y2="440" stroke="#f5f4f0" stroke-opacity="0.22" stroke-width="5" />
+  <line x1="72" y1="192" x2="440" y2="192" stroke="#f5f4f0" stroke-opacity="0.22" stroke-width="5" />
+  <line x1="72" y1="320" x2="440" y2="320" stroke="#f5f4f0" stroke-opacity="0.22" stroke-width="5" />
+  <!-- Golden spiral curve -->
+  <path
+    d="M 104 392 A 240 240 0 0 1 344 152 A 148 148 0 0 1 408 300 A 92 92 0 0 1 316 392 A 56 56 0 0 1 260 336 A 35 35 0 0 1 295 301"
+    fill="none"
+    stroke="#e5a93b"
+    stroke-width="14"
+    stroke-linecap="round"
+  />
+  <!-- Focal point ring -->
+  <circle cx="320" cy="192" r="14" fill="#e5a93b" />
+  <circle cx="320" cy="192" r="28" fill="none" stroke="#e5a93b" stroke-opacity="0.45" stroke-width="4" />
+</svg>

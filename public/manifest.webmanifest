@@ -1,0 +1,19 @@
+{
+  "name": "FrameCraft — Composition Camera",
+  "short_name": "FrameCraft",
+  "description": "Mobile camera viewfinder with adaptive photography composition guides and practice mode.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "any",
+  "categories": ["photography", "education", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
