@@ -38,6 +38,7 @@ const server = http.createServer((req, res) => {
 
   res.writeHead(200, {
     'Content-Type': contentType,
+    'Permissions-Policy': 'camera=(self)',
     'Cache-Control': isImmutable
       ? 'public, max-age=31536000, immutable'
       : 'public, max-age=0, must-revalidate',

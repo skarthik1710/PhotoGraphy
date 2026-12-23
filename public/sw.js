@@ -1,4 +1,4 @@
-const CACHE_NAME = 'framecraft-v1';
+const CACHE_NAME = 'framecraft-v2';
 const PRECACHE_URLS = ['/', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

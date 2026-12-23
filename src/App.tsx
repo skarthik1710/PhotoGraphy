@@ -111,61 +111,142 @@ export function App() {
     };
   }, []);
 
-  // Manage live WebRTC camera stream
-  useEffect(() => {
-    if (mode !== 'camera') {
-      setCameraReady(false);
-      return;
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraLoading, setCameraLoading] = useState(false);
+
+  const stopCameraStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraReady(false);
+  }, []);
 
-    let cancelled = false;
-    let stream: MediaStream | null = null;
-
-    const startCamera = async () => {
+  const requestCamera = useCallback(
+    async (targetFacing: 'environment' | 'user') => {
+      stopCameraStream();
       setCameraError(null);
-      setCameraReady(false);
+      setCameraLoading(true);
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setCameraError('Camera API unavailable in this browser. Switched to Practice Mode.');
-        setMode('practice');
+      if (!window.isSecureContext) {
+        setCameraLoading(false);
+        setCameraError(
+          'Mobile cameras require an HTTPS connection. Open the live https:// URL in Safari or Chrome.'
+        );
         return;
       }
 
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraLoading(false);
+        setCameraError(
+          'This browser or in-app preview does not expose the camera API. Open this link directly in Safari (iOS) or Chrome (Android).'
+        );
+        return;
+      }
+
+      const constraintAttempts: MediaStreamConstraints[] = [
+        {
           audio: false,
           video: {
-            facingMode: { ideal: facingMode },
+            facingMode: { ideal: targetFacing },
             width: { ideal: 1920 },
             height: { ideal: 1080 },
           },
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-        setCameraReady(true);
-      } catch {
-        if (!cancelled) {
-          setCameraError('No live camera detected — practicing with sample scenes.');
-          setMode('practice');
+        },
+        {
+          audio: false,
+          video: { facingMode: targetFacing },
+        },
+        {
+          audio: false,
+          video: true,
+        },
+      ];
+
+      let acquiredStream: MediaStream | null = null;
+      let lastErr: unknown = null;
+
+      for (const constraints of constraintAttempts) {
+        try {
+          acquiredStream = await navigator.mediaDevices.getUserMedia(constraints);
+          break;
+        } catch (err) {
+          lastErr = err;
+          const name = err instanceof DOMException ? err.name : '';
+          // Don't retry weaker constraints if the user explicitly denied permission
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            break;
+          }
         }
       }
-    };
 
-    startCamera();
+      if (!acquiredStream) {
+        setCameraLoading(false);
+        const errName = lastErr instanceof DOMException ? lastErr.name : '';
+        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+          setCameraError(
+            'Camera permission was denied. Allow Camera access in your browser site settings, then tap Retry Camera.'
+          );
+        } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+          setCameraError(
+            'No camera was found on this device. You can switch to Practice mode to frame with sample scenes.'
+          );
+        } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+          setCameraError(
+            'Your camera is currently in use by another app. Close other camera apps and tap Retry Camera.'
+          );
+        } else {
+          setCameraError(
+            `Unable to start camera${errName ? ` (${errName})` : ''}. If you opened this inside an in-app browser, open it directly in Safari or Chrome.`
+          );
+        }
+        return;
+      }
+
+      streamRef.current = acquiredStream;
+
+      const video = videoRef.current;
+      if (video) {
+        video.setAttribute('playsinline', 'true');
+        video.setAttribute('webkit-playsinline', 'true');
+        video.muted = true;
+        video.srcObject = acquiredStream;
+        try {
+          await video.play();
+        } catch {
+          // Some mobile browsers require play() on loadedmetadata
+          await new Promise<void>((resolve) => {
+            video.onloadedmetadata = () => {
+              video.play().catch(() => {}).finally(resolve);
+            };
+          });
+        }
+      }
+
+      setCameraLoading(false);
+      setCameraReady(true);
+    },
+    [stopCameraStream]
+  );
+
+  // Start/stop camera stream when switching mode or facingMode
+  useEffect(() => {
+    if (mode !== 'camera') {
+      stopCameraStream();
+      setCameraError(null);
+      setCameraLoading(false);
+      return;
+    }
+
+    requestCamera(facingMode);
 
     return () => {
-      cancelled = true;
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-      }
+      stopCameraStream();
     };
-  }, [mode, facingMode]);
+  }, [mode, facingMode, requestCamera, stopCameraStream]);
 
   const handleSelectGuide = (guideId: GuideId) => {
     updateSettings({ guideId });
@@ -310,11 +391,52 @@ export function App() {
           ))
         )}
 
-        {/* Loading state while requesting camera */}
+        {/* Loading / Permission Recovery state for Live Camera */}
         {mode === 'camera' && !cameraReady && (
-          <div className="camera-status-overlay">
-            <Camera size={28} className="accent-icon" />
-            <span>Initializing mobile camera…</span>
+          <div
+            className="camera-status-overlay"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <div className="camera-status-card">
+              <div className="camera-status-icon">
+                <Camera size={26} className="accent-icon" />
+              </div>
+              {cameraLoading ? (
+                <>
+                  <h2>Starting Camera…</h2>
+                  <p>Allow camera permission when prompted by your browser.</p>
+                </>
+              ) : (
+                <>
+                  <h2>Camera Access Needed</h2>
+                  <p>
+                    {cameraError ||
+                      'Tap Enable Camera below to open your live viewfinder with composition guides.'}
+                  </p>
+                  <div className="camera-status-actions">
+                    <button
+                      type="button"
+                      id="enable-camera-btn"
+                      className="action-btn primary"
+                      onClick={() => requestCamera(facingMode)}
+                    >
+                      <Camera size={16} />
+                      <span>{cameraError ? 'Retry Camera' : 'Enable Camera'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="fallback-practice-btn"
+                      className="action-btn"
+                      onClick={() => setMode('practice')}
+                    >
+                      <ImageIcon size={16} />
+                      <span>Use Practice Scenes</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         )}
 
@@ -354,7 +476,13 @@ export function App() {
                 type="button"
                 id="mode-camera-btn"
                 className={`mode-pill ${mode === 'camera' ? 'active' : ''}`}
-                onClick={() => setMode('camera')}
+                onClick={() => {
+                  if (mode === 'camera' && !cameraReady) {
+                    requestCamera(facingMode);
+                  } else {
+                    setMode('camera');
+                  }
+                }}
               >
                 <Camera size={14} />
                 <span>Live</span>
